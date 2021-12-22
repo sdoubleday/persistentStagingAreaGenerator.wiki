@@ -50,3 +50,72 @@ Build and deploy.
 
 #Computationally un-cheap, but shrug. From a Disaster recovery perspective, I only care about my PSA, not the downstreams.
 ```
+
+
+Beginning of my Textrude/Scriban templates for consuming the above JSON
+```
+{{
+   func __SqlColumnFormatting_GetDataType(DataType, NumericPrecision, NumericScale, Length)
+     case DataType
+        when "int", "bit", "uniqueidentifier", "date", "datetime", "bigint", "smallint", "tinyint", "smalldatetime", "money", "smallmoney"
+        "[" + DataType + "]";
+        when "rowversion", "timestamp"
+        "[varbinary](8)"
+        when "text"
+        "[varchar](max)"
+        when "ntext"
+        "[nvarchar](max)"
+        when "image"
+        "[varbinary](max)"
+        when "numeric", "decimal"
+        "[" + DataType + "](" + NumericScale + "," + NumericPrecision + ")";
+        when "datetime2", "time", "datetimeoffset"
+        "[" + DataType + "](" + NumericScale + ")";
+        else
+        "[" + DataType + "](" + Length + ")";
+     end
+   end
+
+   func __SqlColumnFormatting_GetNull(Nullable)
+     case Nullable
+        when "false"
+        "NOT NULL";
+        when "true"
+        "NULL"
+     end
+   end
+
+   func __SqlColumnFormatting_GetLeadingComma(i)
+     if i == 0
+        " "
+     else
+        ","
+     end
+   end
+
+# move function "SqlColumnFormatting" object....
+
+textrude.create_library this "SqlColumnFormatting" ;
+}}
+
+
+{{for table in model1}}
+{{i = 0;}}
+CREATE TABLE [{{table.Schema}}].[{{table.Name}}]
+(   {{for column in table.Columns.value}}
+    {{
+        SqlColumnFormatting.GetLeadingComma(i);
+    }}[{{
+        column.Name
+    }}] {{
+        SqlColumnFormatting.GetDataType(column.DataType, column.NumericPrecision, column.NumericScale, column.Length);
+    }} {{
+        SqlColumnFormatting.GetNull(column.Nullable);
+    }}{{
+        i = i + 1;
+    }}{{end}}
+)
+{{end}}
+
+```
+
